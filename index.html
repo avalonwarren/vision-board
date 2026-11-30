@@ -74,6 +74,15 @@ button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line
 .chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 .sl{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:8px;font-size:14px;margin-bottom:6px}
 .sl input{width:100%;accent-color:var(--accent)}
+#bgc{width:30px;height:30px;border:0;padding:0;border-radius:50%;background:none;cursor:pointer}
+.dlg.one{grid-template-columns:1fr;max-width:760px;align-content:start}
+#q{flex:1 1 200px;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:transparent;color:var(--ink)}
+#q:focus{outline:3px solid var(--accent);outline-offset:2px}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.res button{padding:0;border:0;border-radius:10px;overflow:hidden;cursor:pointer;aspect-ratio:1/1;background:var(--board)}
+.res img{width:100%;height:100%;object-fit:cover;display:block}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0;line-height:1.4}
+.note a{color:var(--accent)}
 .card.photo .grab{font-size:0;padding:0 0 8px}
 #board.over{outline:4px dashed var(--accent);outline-offset:-10px}
 .card .txt{font-family:var(--hand);font-size:23px;font-weight:700;line-height:1.05;text-align:center;outline:none;min-height:26px;word-break:break-word;user-select:text}
@@ -88,16 +97,18 @@ button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line
 </head>
 <body>
 <div class="wrap">
-  <h1>my <span id="title" contenteditable="true" spellcheck="false" aria-label="Board title">2027 vision board</span></h1>
+  <h1><span id="title" contenteditable="true" spellcheck="false" aria-label="Board title">my 2027 vision board</span></h1>
   <p class="sub">Add dreams and photos, drag them around, make it yours. Click any text to edit it. You can also drop or paste images right onto the board, then hit ✎ on a photo to crop and style it.</p>
 
   <div class="bar">
     <input type="text" id="txt" maxlength="60" placeholder="What are you manifesting?" aria-label="New card text">
     <div class="emojis" id="emojis" role="group" aria-label="Pick an emoji"></div>
     <div class="swatches" id="sws" role="group" aria-label="Pick a card color"></div>
+    <div class="row" style="align-items:center"><span style="font-size:14px;color:var(--muted)">Board</span><div class="swatches" id="bgs" role="group" aria-label="Board color"></div><input type="color" id="bgc" value="#e4d6fb" aria-label="Custom board color"></div>
     <div class="row">
       <button class="btn" id="add">Add card</button>
       <button class="btn" id="img">Add images 🖼️</button><input type="file" id="file" accept="image/*" multiple hidden>
+      <button class="btn" id="srb">Search photos 🔍</button>
       <button class="btn ghost" id="inspire">Inspire me</button>
       <button class="btn ghost" id="shuffle">Shuffle</button>
       <button class="btn" id="manifest">Manifest it ✨</button>
@@ -108,6 +119,7 @@ button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line
   <div id="board" aria-label="Vision board canvas"><div class="empty" id="empty">your board is empty — add your first dream ↑</div></div>
 </div>
 <div class="mask" id="ed" hidden><div class="dlg" role="dialog" aria-modal="true" aria-label="Edit image"><div class="stagebox"><div id="stage"><canvas id="view"></canvas><div id="crop"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div></div><div class="ctl"><div class="grp"><b>Crop shape (drag the box or its corners)</b><div class="chips" id="asp"></div></div><div class="grp"><b>Rotate and flip</b><div class="chips"><button class="chip" id="rl">Rotate left</button><button class="chip" id="rr">Rotate right</button><button class="chip" id="fl">Flip</button></div></div><div class="grp"><b>Filter</b><div class="chips" id="pre"></div></div><div class="grp"><b>Adjust</b><label class="sl">Brightness<input type="range" id="sb" min="60" max="150"></label><label class="sl">Contrast<input type="range" id="sc" min="60" max="150"></label><label class="sl">Color<input type="range" id="ss" min="0" max="200"></label><label class="sl">Card size<input type="range" id="sz" min="120" max="320"></label></div><div class="grp"><b>Frame</b><div class="chips" id="fr"></div></div><div class="grp"><b>Paper color</b><div class="swatches" id="col"></div></div><div class="row"><button class="btn" id="edsave">Save changes</button><button class="btn ghost" id="edcancel">Cancel</button><button class="btn ghost" id="edreset">Reset</button></div></div></div></div>
+<div class="mask" id="sr" hidden><div class="dlg one" role="dialog" aria-modal="true" aria-label="Search photos"><div class="grp"><b>Search free photos</b><div class="row"><input type="text" id="q" placeholder="Try beach house, sunrise run, cozy cafe" aria-label="Photo search"><button class="btn" id="go">Search</button><button class="btn ghost" id="sx">Close</button></div><p class="note" id="note">Type something and hit Search. Results are free-to-use photos from Openverse.</p><p class="note">Want something specific? <a id="gl" href="https://www.google.com/imghp" target="_blank" rel="noopener">Search Google Images</a>, right-click a picture, choose Copy Image, then come back and paste it onto the board.</p></div><div class="res" id="res"></div></div></div>
 <canvas id="fx"></canvas>
 <div class="toast" id="toast" role="status"></div>
 
@@ -121,9 +133,9 @@ button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line
   var cards=[], z=10, selE=EMOJIS[0], selC=COLORS[0], title='2027 vision board';
 
   function rnd(a,b){return a+Math.random()*(b-a)}
-  function save(){try{localStorage.setItem(KEY,JSON.stringify({cards:cards,title:document.getElementById('title').textContent}))}catch(e){toast('Board is full, so it won’t save. Remove a few images.')}}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify({cards:cards,title:document.getElementById('title').textContent,t2:1,bg:bg}))}catch(e){toast('Board is full, so it won’t save. Remove a few images.')}}
   function load(){
-    try{var d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.cards){cards=d.cards;if(d.title)document.getElementById('title').textContent=d.title;return true}}catch(e){}
+    try{var d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.cards){cards=d.cards;if(d.bg)bg=d.bg;if(d.title)document.getElementById('title').textContent=d.t2?d.title:'my '+d.title;return true}}catch(e){}
     return false;
   }
   function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove('on')},2200)}
@@ -264,11 +276,44 @@ button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line
       var sx=r.x*k,sy=r.y*k,sw=r.w*k,sh=r.h*k,s2=Math.min(1,640/Math.max(sw,sh)),o=document.createElement('canvas');
       o.width=Math.max(1,Math.round(sw*s2));o.height=Math.max(1,Math.round(sh*s2));
       o.getContext('2d').drawImage(work,sx,sy,sw,sh,0,0,o.width,o.height);
-      c.img=o.toDataURL('image/jpeg',.85);
+      try{c.img=o.toDataURL('image/jpeg',.85)}catch(err){toast('This photo can’t be cropped, but your other changes saved')}
     }
     c.f=ed.f;c.frame=ed.frame;c.w=ed.w;c.c=ed.col;
     closeEd();render();save();toast('Image updated');
   };
+
+  /* board color */
+  var BG=[null,'#fde2ea','#ffe8cc','#d9f5e5','#d6e8ff','#fff3b0','#2a1a45','#14202e'],bg=null;
+  function setBg(v,keep){
+    bg=v;if(v){board.style.setProperty('--board',v);$('bgc').value=v}else board.style.removeProperty('--board');
+    [].forEach.call($('bgs').children,function(b){b.setAttribute('aria-pressed',b.dataset.v===(v||''))});
+    if(!keep)save();
+  }
+  BG.forEach(function(v){var b=document.createElement('button');b.className='sw';b.dataset.v=v||'';b.style.background=v||'var(--board)';b.setAttribute('aria-label',v?'Board color '+v:'Default board color');b.onclick=function(){setBg(v)};$('bgs').appendChild(b)});
+  $('bgc').oninput=function(){setBg(this.value)};
+
+  /* photo search */
+  function addRemote(u){var o={id:Date.now()+Math.random(),t:'my vision',e:'',img:u,c:'--c6',x:rnd(4,66),y:rnd(4,48),r:Math.round(rnd(-5,5)),w:Math.round(rnd(170,210)),z:++z};cards.push(o);draw(o);empty.style.display='none';save()}
+  function openSr(){$('sr').hidden=false;$('q').focus()}
+  function closeSr(){$('sr').hidden=true}
+  function pickRemote(u){
+    $('note').textContent='Adding photo…';
+    fetch(u).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){addImage(b);closeSr();toast('Photo added')}).catch(function(){addRemote(u);closeSr();toast('Photo added')});
+  }
+  function search(){
+    var q=$('q').value.trim();if(!q){$('q').focus();return}
+    var note=$('note'),res=$('res');res.innerHTML='';note.textContent='Searching…';
+    $('gl').href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q);
+    fetch('https://api.openverse.org/v1/images/?page_size=20&q='+encodeURIComponent(q)).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
+      if(!d.results||!d.results.length){note.textContent='No results. Try different words.';return}
+      note.textContent='Click a photo to add it to your board.';
+      d.results.forEach(function(it){var u=it.thumbnail||it.url;if(!u)return;var b=document.createElement('button'),im=new Image();im.src=u;im.alt=it.title||'Photo';b.setAttribute('aria-label','Add '+(it.title||'photo'));b.appendChild(im);b.onclick=function(){pickRemote(u)};res.appendChild(b)});
+    }).catch(function(){note.textContent='Search isn’t available right now. Try again in a minute, or use Google Images below.'});
+  }
+  $('srb').onclick=openSr;$('sx').onclick=closeSr;$('go').onclick=search;
+  $('q').addEventListener('keydown',function(e){if(e.key==='Enter')search()});
+  $('sr').addEventListener('pointerdown',function(e){if(e.target===this)closeSr()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('sr').hidden)closeSr()});
 
   document.getElementById('add').onclick=function(){
     var i=document.getElementById('txt'),v=i.value.trim();
@@ -324,6 +369,7 @@ button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line
     ];
   }
   render();
+  setBg(bg,true);
 })();
 </script>
 </body>
